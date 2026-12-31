@@ -1,0 +1,62 @@
+version: '3'
+
+tasks:
+  move:
+    aliases: [ 'mv' ]
+    desc: 'Move dotfile to repo'
+    summary: |
+      Moves an existing dotfile to the dotfiles repository and symlinks it back
+      to the original location.
+    requires:
+      vars:
+        - 'FILE'
+    vars:
+      PATH: '{{.USER_WORKING_DIR}}/{{.FILE}}'
+      SRC:
+        sh: 'realpath "{{.PATH}}"'
+      DEST: '{{.TASKFILE_DIR}}/{{.FILE}}'
+      TYPE:
+        sh: '[[ -d "{{.SRC}}" ]] && echo "directory" || echo "file"'
+    preconditions:
+      - sh: '[[ ! -L "{{.PATH}}" ]]'
+        msg: 'Cannot move a symlink'
+      - sh: '[[ -d "{{.PATH}}" ]] || [[ -f "{{.PATH}}" ]]'
+        msg: 'FILE must be a regular file or directory'
+    dir: '{{.TASKFILE_DIR}}'
+    cmds:
+      - defer: '{{ if .EXIT_CODE }}mv "{{.DEST}}" "{{.SRC}}"{{end}}'
+      - 'mv "{{.SRC}}" "{{.DEST}}"'
+      - defer: '{{ if .EXIT_CODE }}rm "{{.SRC}}"{{end}}'
+      - 'ln -s "{{.DEST}}" "{{.SRC}}"'
+      - defer: '{{ if .EXIT_CODE }}git reset "{{.DEST}}"{{end}}'
+      - 'git add "{{.DEST}}"'
+      - 'git commit -m "Commit existing {{.FILE}} to repo" "{{.DEST}}"'
+
+  revert:
+    aliases: [ 'rv' ]
+    desc: 'Undo a ''move'''
+    summary: |
+      Moves dotfile(s) back to the original location, and removes them from the
+      repository.
+    required:
+      vars:
+        - 'FILE'
+    vars:
+      SRC: '{{.TASKFILE_DIR}}/{{.FILE}}'
+      DEST: '{{.USER_WORKING_DIR}}/{{.FILE}}'
+      SYMLINK_TARGET:
+        sh: '[[ ! -L "{{.DEST}}" ]] || realpath "{{.DEST}}"'
+      TYPE:
+        sh: '[[ -d "{{.SRC}}" ]] && echo "directory" || echo "file"'
+    preconditions:
+      - sh: '[[ -f "{{.SRC}}" ]] || [[ -d "{{.SRC}}" ]]'
+        msg: 'Source {{.SRC}} not found'
+      - sh: '[[ -L "{{.DEST}}" ]] || ( [[ ! -f "{{.DEST}}" ]] && [[ ! -d "{{.DEST}}" ]] )'
+        msg: 'Can only revert when file is a symlink or doesn''t exist'
+    cmds:
+      - defer: '{{ if and .EXIT_CODE .SYMLINK_TARGET }}echo "Restoring symlink" ; ln -s "{{.SYMLINK_TARGET}}" "{{.DEST}}"{{end}}'
+      - '[[ ! -L "{{.DEST}}" ]] || rm "{{.DEST}}"'
+      - defer: '{{ if .EXIT_CODE }}echo "Moving {{.TYPE}} back to repository" ; mv "{{.DEST}}" "{{.SRC}}"{{end}}'
+      - 'mv "{{.SRC}}" "{{.DEST}}"'
+      - 'git -C "{{.TASKFILE_DIR}}" commit -m "Move {{.FILE}} {{.TYPE}} back to original location and remove from repository" "{{.SRC}}"'
+
