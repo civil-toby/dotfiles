@@ -1,6 +1,38 @@
 version: '3'
 
+vars:
+  DOTFILES_DIR: '{{.TASKFILE_DIR}}/dotfiles'
+
 tasks:
+  setup:
+    desc: 'Symlinks all dotfiles/directories to the user''s home directory'
+    vars:
+      FILES:
+        sh: 'find "{{.DOTFILES_DIR}}" -mindepth 1 -maxdepth 1 -exec basename {} \;'
+    cmds:
+      - for: { var: 'FILES' }
+        task: 'link'
+        vars:
+          FILE: '{{.ITEM}}'
+
+  link:
+    desc: 'Links a dotfile/directory to the user''s home directory'
+    requires:
+      vars: [ 'FILE' ]
+    label: '{{.TASK}}:{{.FILE}}'
+    vars:
+      SRC: '{{.DOTFILES_DIR}}/{{.FILE}}'
+      DEST: '${HOME}/{{.FILE}}'
+    status:
+      - '[[ -L "{{.DEST}}" ]]'
+      - '[[ "$(readlink "{{.DEST}}")" == "{{.SRC}}" ]]'
+    preconditions:
+      - sh: 'test -e "{{.SRC}}"'
+        msg: 'Source {{.SRC}} does not exist'
+    cmd: 'ln -si "{{.SRC}}" "{{.DEST}}"'
+    interactive: true
+
+
   move:
     aliases: [ 'mv' ]
     desc: 'Move dotfile to repo'
@@ -14,7 +46,7 @@ tasks:
       PATH: '{{.USER_WORKING_DIR}}/{{.FILE}}'
       SRC:
         sh: 'realpath "{{.PATH}}"'
-      DEST: '{{.TASKFILE_DIR}}/{{.FILE}}'
+      DEST: '{{.DOTFILES_DIR}}/{{.FILE}}'
       TYPE:
         sh: '[[ -d "{{.SRC}}" ]] && echo "directory" || echo "file"'
     preconditions:
@@ -42,7 +74,7 @@ tasks:
       vars:
         - 'FILE'
     vars:
-      SRC: '{{.TASKFILE_DIR}}/{{.FILE}}'
+      SRC: '{{.DOTFILES_DIR}}/{{.FILE}}'
       DEST: '{{.USER_WORKING_DIR}}/{{.FILE}}'
       SYMLINK_TARGET:
         sh: '[[ ! -L "{{.DEST}}" ]] || realpath "{{.DEST}}"'

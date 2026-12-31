@@ -1,0 +1,11 @@
+alias g=git
+alias ga="git add"
+alias gc="git commit"
+alias glol="git log --graph --decorate --pretty=format:'%C(auto)%h %d%Creset %s %C(green)%G?%Creset %C(blue)%an%Creset'"
+alias glole="git log --graph --decorate --pretty=format:'%C(auto)%h %d%Creset %s %C(green)%G?%Creset %C(blue)%an <%ae>%Creset'"
+alias glola="glol --all"
+alias gd="git diff"
+alias gb="git branch"
+alias gst="git status"
+alias gf="git fetch"
+alias gl="git pull"
