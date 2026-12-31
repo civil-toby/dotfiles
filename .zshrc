@@ -14,3 +14,6 @@ compinit
 
 # Aliases
 source ~/.aliases
+
+# Ensure GPG works
+export GPG_TTY=$(tty)
