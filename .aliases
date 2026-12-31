@@ -1,0 +1,7 @@
+alias_dir="${HOME}/.aliases.d"
+
+if [[ -d "$alias_dir" ]]; then
+  for file in "${alias_dir}"/*; do
+    source "$file"
+  done
+fi
